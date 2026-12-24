@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 
 import os
+
 from setuptools import setup
 
 # get key package details from py_pkg/__version__.py
@@ -26,9 +27,7 @@ setup(
     url=about['__url__'],
     packages=['hhpy'],
     include_package_data=True,
-    python_requires=">=3.8",
-    install_requires=['numpy', 'pandas', 'scipy', 'matplotlib', 'scikit-learn', 'seaborn', 'colour', 'pytest',
-                      'requests', 'IPython', 'docrep', 'h5py', 'openpyxl', 'xlrd'],
+    python_requires=">=3.11,<3.13",
     license=about['__license__'],
     zip_safe=False,
     entry_points={
@@ -37,7 +36,8 @@ setup(
     classifiers=[
         'Development Status :: 4 - Beta',
         'Intended Audience :: Developers',
-        'Programming Language :: Python :: 3.7',
+        'Programming Language :: Python :: 3.11',
+        'Programming Language :: Python :: 3.12',
     ],
     keywords='package development template'
 )

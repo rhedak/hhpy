@@ -10,6 +10,7 @@ Contains regression models. Mostly convenience wrappers of other frameworks.
 # --- standard imports
 import os
 import sys
+
 import numpy as np
 
 # --- third party imports
@@ -19,13 +20,14 @@ try:
     # suppress 'Using TensorFlow backend.' message
     stderr = sys.stderr
     sys.stderr = open(os.devnull, 'w')
+    # noinspection PyPackageRequirements
     import keras
     sys.stderr = stderr
 except ImportError:
     keras = None
 
 # --- local imports
-from hhpy.main import BaseClass, export, SequenceOrScalar
+from hhpy.main import BaseClass, SequenceOrScalar, export
 from hhpy.modelling import to_keras_3d
 
 
@@ -68,6 +70,7 @@ class Conv1DNN(BaseClass):
         self.input_size = None
         self.output_size = None
 
+    # noinspection PyUnresolvedReferences
     def _init_model(self, X: np.ndarray, y: np.ndarray):
 
         self.input_size = X.shape[2]
