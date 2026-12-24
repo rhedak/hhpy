@@ -1,5 +1,12 @@
 # Release Notes
 
+## v0.3.2
+2026-12-24
+maintenance release, no changes to the library code's behaviour
+- requires Python 3.11 or 3.12
+- numpy 1.x, pandas 2.x, matplotlib 3.7 and seaborn 0.12 are required, newer major or plot-changing versions are excluded
+- removed the unused Pipfile and Pipfile.lock
+
 ## v0.2.9
 2020-01-01
 fixed version number problem on pypi
