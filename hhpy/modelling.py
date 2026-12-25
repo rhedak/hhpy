@@ -392,7 +392,9 @@ class Model(BaseClass):
             except TypeError:
                 # sometimes the model accepts y as keyword argument but cannot actually handle it
                 # I'm looking at you sklearn.multioutput
-                kwargs.pop('y')
+                if 'y' not in _kwargs:
+                    raise
+                _kwargs.pop('y')
                 _y_pred = _model.predict(_X, **_kwargs)
 
             # cast to pandas
@@ -1016,14 +1018,21 @@ class Models(BaseClass):
             palette = hpt_rcParams['palette']
         _row_order = assert_list(row_order)
 
+        _df_score = self.score(return_type='df', scale=scale,
+                               do_print=False, display_score=False)
+        # the model column holds '{y_ref}_{model name}', reduce it to the model name to match hue_order
+        if not _df_score['model'].isin(hue_order).any():
+            _df_score['model'] = [_model[len(_y_ref) + 1:]
+                                  for _model, _y_ref in zip(_df_score['model'], _df_score['y_ref'])]
+        if query is not None:
+            _df_score = _df_score.query(query)
+
+        # only plot rows for which there are scores, seaborn cannot draw empty data
+        _row_order = [_ for _ in _row_order if _ in _df_score[row].values]
+
         fig, ax = plt.subplots(nrows=len(_row_order), figsize=(
             width, height * len(_row_order)))
         _ax_list = ax_as_list(ax)
-
-        _df_score = self.score(return_type='df', scale=scale,
-                               do_print=False, display_score=False)
-        if query is not None:
-            _df_score = _df_score.query(query)
 
         _row = -1
         for _row_value in _row_order:
@@ -1042,7 +1051,7 @@ class Models(BaseClass):
         if return_fig_ax:
             return fig, ax
         else:
-            plt.show(fig)
+            plt.show()
 
     @docstr
     def setattr(self, key: str, value: Any, target: str = 'all', child_target: str = 'all') -> None:
@@ -1165,12 +1174,22 @@ def get_coefs(model: Any, y: SequenceOrScalar):
         _model = model.model
     else:
         _model = model
+    # a fitted Model keeps its estimators in a dictionary (one per k / group)
+    if isinstance(_model, dict):
+        assert len(_model) == 1, 'Model holds multiple fitted models, pass one of model.model.values()'
+        _model = list(_model.values())[0]
 
     assert (hasattr(_model, 'coef_')
             ), 'Attribute coef_ not available, did you specify a linear model?'
 
-    _coef = _model.coef_.tolist()
-    _coef.append(model.intercept_)
+    _coef = np.asarray(_model.coef_)
+    _intercept = _model.intercept_
+    # a single target passed as DataFrame yields 2d coefficients
+    if _coef.ndim == 2 and _coef.shape[0] == 1:
+        _coef = _coef[0]
+        _intercept = np.ravel(_intercept)[0]
+    _coef = _coef.tolist()
+    _coef.append(_intercept)
 
     _df = pd.DataFrame()
     _df['feature'] = assert_list(y) + ['intercept']

@@ -18,10 +18,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
-from colour import Color
 # - third party imports
 from matplotlib import colors as mpl_colors
 from matplotlib import patches
+from matplotlib.colors import to_rgb
 from matplotlib.animation import FuncAnimation
 from matplotlib.legend import Legend
 from scipy import stats
@@ -1607,9 +1607,9 @@ def bubbleplot(x, y, hue, s, text=None, text_as_label=False, data=None, s_factor
     if isinstance(palette, Mapping):
         _df['_color'] = _df[hue].apply(lambda _: palette[_])
     elif is_list_like(palette):
-        _df['_color'] = palette[:_df.index.max() + 1]
+        _df['_color'] = [palette[_ % len(palette)] for _ in range(len(_df))]
     else:
-        _df['color'] = palette
+        _df['_color'] = palette
 
     # draw ellipse to mark 1 sigma area
     if show_std:
@@ -1840,9 +1840,7 @@ def rmsdplot(x: str, data: pd.DataFrame, groups: Union[Sequence, str] = None, hu
         else:
             _df_rmsd['_color'] = palette
 
-        _rgba_colors[:, 0] = _df_rmsd['_color'].apply(lambda _: Color(_).red)
-        _rgba_colors[:, 1] = _df_rmsd['_color'].apply(lambda _: Color(_).green)
-        _rgba_colors[:, 2] = _df_rmsd['_color'].apply(lambda _: Color(_).blue)
+        _rgba_colors[:, :3] = [to_rgb(_) for _ in _df_rmsd['_color']]
 
     elif color_as_balance:
 
@@ -2214,6 +2212,10 @@ def insert_linebreak(s: str, pos: int = None, frac: float = None, max_breaks: in
         _frac = None
 
     _pos_i = 0
+
+    # neither pos nor frac given: nothing to do
+    if _pos is None:
+        return _s
 
     if max_breaks is not None:
         _max = np.min([max_breaks, _frac - 1])
@@ -2963,7 +2965,7 @@ def from_to_plot(data: pd.DataFrame, x_from='x_from', x_to='x_to', y_from=0, y_t
 
     _labels = []
 
-    for _, _row in data.itertuples():
+    for _, _row in data.iterrows():
 
         _label = '__nolabel__'
 
@@ -2980,7 +2982,7 @@ def from_to_plot(data: pd.DataFrame, x_from='x_from', x_to='x_to', y_from=0, y_t
         if isinstance(palette, Mapping):
             _color = palette[_name]
         elif is_list_like(palette):
-            _color = palette[_labels.index(_name) % len(palette)]
+            _color = palette[(_labels.index(_name) if _name in _labels else 0) % len(palette)]
         else:
             _color = palette
 
@@ -3019,7 +3021,7 @@ def vlineplot(data, palette=None, label=None, legend=True, legend_loc=None, ax=N
         if isinstance(palette, Mapping):
             _color = palette[_name]
         elif is_list_like(palette):
-            _color = palette[_labels.index(_name) % len(palette)]
+            _color = palette[(_labels.index(_name) if _name in _labels else 0) % len(palette)]
         else:
             _color = palette
 

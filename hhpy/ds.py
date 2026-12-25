@@ -718,6 +718,7 @@ def outlier_to_nan(df: pd.DataFrame, col: str, groupby: Union[list, str] = None,
 
         # use interpolation to treat missing values
         df[col] = _df_grouped[col].transform(pd.DataFrame.interpolate)
+        _df_grouped = df.groupby(groupby)
 
         # calculate delta (mean of diff to previous and next value)
         _delta = .5 * (
@@ -725,8 +726,10 @@ def outlier_to_nan(df: pd.DataFrame, col: str, groupby: Union[list, str] = None,
             (df[col] - _df_grouped[col].shift(-1).ffill()).abs()
         )
 
+        # keep values whose delta is within n std of the mean delta of their group
+        _delta_grouped = _delta.groupby([df[_] for _ in assert_list(groupby)])
         df[col] = df[col].where(
-            (_delta - _df_grouped[col].mean()).abs() <= (std_cutoff * _df_grouped[col].std()))
+            (_delta - _delta_grouped.transform('mean')).abs() <= (std_cutoff * _delta_grouped.transform('std')))
 
     if GROUPBY_DUMMY in df.columns:
         df = df.drop(GROUPBY_DUMMY, axis=1)
@@ -758,6 +761,8 @@ def butter_pass_filter(data: pd.Series, cutoff: int, fs: int, order: int, btype:
 
         return __b, __a
 
+    if btype is None:
+        btype = 'lowpass'
     _data = np.array(data)
 
     if shift:
@@ -2778,6 +2783,10 @@ def df_count(x: str, df: pd.DataFrame, hue: Optional[str] = None, sort_by_count:
 
 # return prediction accuracy in percent
 def get_accuracy(class_true, class_pred):
+    if not hasattr(class_true, 'astype'):
+        class_true = np.array(class_true)
+    if not hasattr(class_pred, 'astype'):
+        class_pred = np.array(class_pred)
     return np.where(class_true.astype(str) == class_pred.astype(str), 1, 0).sum() / len(class_true)
 
 

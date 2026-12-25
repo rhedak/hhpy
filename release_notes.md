@@ -10,6 +10,13 @@ bugfixes for functions that raised errors
 - hhpy.ds: time_reg no longer fails if there is no change point
 - hhpy.plotting: heatmap, corrplot, countplot, q_barplot, aggplot2d and ordering by count work with pandas 2
 - hhpy.ipython: wide_notebook no longer raises
+- hhpy.ds: outlier_to_nan works again, with mean and std of the point to point differences taken per group
+- hhpy.ds: butter_pass_filter defaults to lowpass, get_accuracy accepts lists
+- hhpy.main: floor_signif, ceil_signif, dict_inv (defaults), get_repr (objects without attributes) and list_flatten (ragged lists) no longer raise
+- hhpy.plotting: rmsdplot with hue, bubbleplot with many rows, from_to_plot and vlineplot without label and ax_tick_linebreaks without arguments no longer raise
+- hhpy.modelling: get_coefs, Models.predict after k_split and Models.scoreplot no longer raise
+- hhpy.plotting: q_plim returns plain numbers instead of one-element lists
+- added the dependencies tables (for to_hdf / read_hdf) and jinja2 (for the highlight functions)
 
 ## v0.3.2
 2026-12-24

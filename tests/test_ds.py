@@ -19,6 +19,7 @@ def testdata_jp():
 
 @pytest.fixture
 def testdata_jp_dfmapping(testdata_jp):
+    pytest.importorskip('googletrans', reason='optional dependency for translation')
     _mapping = hds.DFMapping()
     _mapping.from_df(testdata_jp, trans=True, trans_src='ja')
     return _mapping
