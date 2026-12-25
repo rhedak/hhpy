@@ -1,5 +1,16 @@
 # Release Notes
 
+## v0.3.3
+unreleased
+bugfixes for functions that raised errors
+- hhpy.ds: top_n, top_n_coding, df_count, df_p, df_agg, df_rmsd, qagg, get_columns, lr and time_reg work with pandas 2
+- hhpy.ds: get_df_corr ignores non-numeric columns again
+- hhpy.ds: resample works with groupby and ignores non-numeric columns for mean / median
+- hhpy.ds: rolling_lfit works for Series, groupby and columns named y
+- hhpy.ds: time_reg no longer fails if there is no change point
+- hhpy.plotting: heatmap, corrplot, countplot, q_barplot, aggplot2d and ordering by count work with pandas 2
+- hhpy.ipython: wide_notebook no longer raises
+
 ## v0.3.2
 2026-12-24
 maintenance release, no changes to the library code's behaviour

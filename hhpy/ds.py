@@ -567,7 +567,7 @@ def get_df_corr(df: pd.DataFrame, columns: List[str] = None, target: str = None,
     # loop groups
     for _index, _df_i in df.groupby(groupby):
         # get corr
-        _df_corr_i = _df_i.corr().reset_index().rename(
+        _df_corr_i = _df_i.corr(numeric_only=True).reset_index().rename(
             {'index': 'col_0'}, axis=1)
         # set upper right half to nan
         for _i, _col in enumerate(columns):
@@ -840,8 +840,11 @@ def lfit(x: SequenceOrScalar, y: SequenceOrScalar = None, w: SequenceOrScalar = 
             _w_name = 'w'
         _df = pd.DataFrame()
         _df[_x_name] = x
-        _df[_y_name] = y
-        _df[_w_name] = w
+        # skip missing y / w so they cannot overwrite an x Series of the same name
+        if y is not None:
+            _df[_y_name] = y
+        if w is not None:
+            _df[_w_name] = w
     else:
         _df = df.copy()
         del df
@@ -949,11 +952,12 @@ def rolling_lfit(x: SequenceOrScalar, window: int, df: pd.DataFrame = None, grou
 
     # -- assert
     if df is None:
-        if hasattr(x, 'name'):
-            _x_name = x
+        if getattr(x, 'name', None) is not None:
+            _x_name = x.name
         else:
             _x_name = 'x'
         df = pd.DataFrame({_x_name: x})
+        x = _x_name
     else:
         _x_name = x
 
@@ -971,7 +975,7 @@ def rolling_lfit(x: SequenceOrScalar, window: int, df: pd.DataFrame = None, grou
     for _, _df_i in df.groupby(groupby):
         # get _x_i
         _x_i = _df_i[x]
-        for _row, (_x_index, __) in enumerate(_x_i.iteritems()):
+        for _row, (_x_index, __) in enumerate(_x_i.items()):
             # need at least 2 entries to lfit -> first two entries become na
             if _row < 2:
                 _x_lfit[_x_index] = np.nan
@@ -1776,7 +1780,7 @@ def df_rmsd(x: str, df: pd.DataFrame, groups: Union[list, str] = None, hue: str 
     # avoid inplace operations
     _df = df.copy()
 
-    _df_rmsd = pd.DataFrame()
+    _dfs_rmsd = []
 
     # x /  groups can be a list or a scaler
     if isinstance(x, list):
@@ -1833,11 +1837,10 @@ def df_rmsd(x: str, df: pd.DataFrame, groups: Union[list, str] = None, hue: str 
                     _rmsd = np.nan
 
                 _count = len(_df_hue['_group'])
-                _maxcount = _df_hue['_group'].value_counts().reset_index()[
-                    '_group'].iloc[0]
+                _value_counts = _df_hue['_group'].value_counts()
+                _maxcount = _value_counts.iloc[0]
                 _maxperc = _maxcount / _count
-                _maxlevel = _df_hue['_group'].value_counts().reset_index()[
-                    'index'].iloc[0]
+                _maxlevel = _value_counts.index[0]
 
                 _df_rmsd_hue = pd.DataFrame(
                     {'x': _x, 'group': _group, 'rmsd': _rmsd, 'maxperc': _maxperc, 'maxlevel': _maxlevel,
@@ -1845,8 +1848,9 @@ def df_rmsd(x: str, df: pd.DataFrame, groups: Union[list, str] = None, hue: str 
                 if hue is not None:
                     _df_rmsd_hue[hue] = _hue
 
-                _df_rmsd = _df_rmsd.append(
-                    _df_rmsd_hue, ignore_index=True, sort=False)
+                _dfs_rmsd.append(_df_rmsd_hue)
+
+    _df_rmsd = pd.concat(_dfs_rmsd, ignore_index=True, sort=False) if _dfs_rmsd else pd.DataFrame()
 
     # postprocessing, sorting etc.
     if hue is not None:
@@ -1893,7 +1897,7 @@ def df_p(x: str, group: str, df: pd.DataFrame, hue: str = None, agg_func: str = 
     _df, _groupby, _groupby_names, _vars, _df_levels, _levels = df_group_hue(df, group=group, hue=hue, x=x,
                                                                              n_quantiles=n_quantiles)
 
-    _df_p = pd.DataFrame()
+    _dfs_p = []
 
     # Loop levels
     for _i_1 in range(len(_levels)):
@@ -1932,8 +1936,9 @@ def df_p(x: str, group: str, df: pd.DataFrame, hue: str = None, agg_func: str = 
 
                 _df_dict['p'] = _p
 
-                _df_p = _df_p.append(pd.DataFrame(
-                    _df_dict, index=[0]), ignore_index=True, sort=False)
+                _dfs_p.append(pd.DataFrame(_df_dict, index=[0]))
+
+    _df_p = pd.concat(_dfs_p, ignore_index=True, sort=False) if _dfs_p else pd.DataFrame()
 
     if agg:
         _df_p = _df_p.groupby(_groupby).agg({'p': 'mean'}).reset_index()
@@ -2091,7 +2096,7 @@ def time_reg(df, t='t', y='y', t_unit='D', window=10, slope_diff_cutoff=.1, int_
     _t_min = _df[t].min()
     _t_max = _df[t].max()
 
-    if isinstance(_df[t].iloc[0], pd.datetime):
+    if isinstance(_df[t].iloc[0], datetime):
         _df[_t_i] = (_df[t] - _t_min) / np.timedelta64(1, t_unit)
         _t_i_min = 0
         _t_i_max = (_df[t].max() - _t_min) / np.timedelta64(1, t_unit)
@@ -2122,14 +2127,17 @@ def time_reg(df, t='t', y='y', t_unit='D', window=10, slope_diff_cutoff=.1, int_
     _df_phases = _df_phases.rename({t: _t_to, _t_i: _t_i_to}, axis=1)
 
     # append row for last phase
-    _df_phases = _df_phases.append(
+    _no_change = _df_phases.empty
+    _df_phases = pd.concat([
+        _df_phases,
         pd.DataFrame({
-            _t_from: _df_phases[_t_from].max(),
+            # without any change point the last phase is the whole series
+            _t_from: _t_min if _no_change else _df_phases[_t_from].max(),
             _t_to: _t_max,
-            _t_i_from: _df_phases[_t_i_from].max(),
+            _t_i_from: _t_i_min if _no_change else _df_phases[_t_i_from].max(),
             _t_i_to: _t_i_max,
-        }, index=[0]), ignore_index=True, sort=False
-    )
+        }, index=[0])
+    ], ignore_index=True, sort=False)
 
     _df_phases[_y_slope] = np.nan
     _df_phases[_y_int] = np.nan
@@ -2235,7 +2243,7 @@ def lr(df, x, y, groupby=None, t_unit='D', do_print=True):
     _df_out = dict_list(
         groupby + [_y_slope, _y_int, 'r2', 'rmse', 'error_mean', 'error_std', 'error_abs_mean', 'error_abs_std'])
 
-    if isinstance(_df[x].iloc[0], pd.datetime):
+    if isinstance(_df[x].iloc[0], datetime):
         _df[_x_i] = (_df[x] - _df[x].min()) / np.timedelta64(1, t_unit)
     else:
         _df[_x_i] = _df[x]
@@ -2492,7 +2500,7 @@ def qagg(df: pd.DataFrame, groupby, columns=None, agg=None, reset_index=True):
 
     _df_agg = df.groupby(groupby).agg({_: agg for _ in columns})
     _df_agg = _df_agg.set_axis(
-        flatten([[_ + '_mean', _ + '_std'] for _ in columns]), axis=1, inplace=False)
+        flatten([[_ + '_mean', _ + '_std'] for _ in columns]), axis=1)
     if reset_index:
         _df_agg = _df_agg.reset_index()
     return _df_agg
@@ -2593,12 +2601,12 @@ def resample(df, rule=1, on=None, groupby=None, agg='mean', columns=None, adj_co
         _columns = _df.select_dtypes(include=np.number).columns
     else:
         _columns = columns
+    # convert int to seconds to be able to use .resample
+    _df.index = pd.to_datetime(_df.index * factor, unit='s')
+
     if groupby is not None:
         _columns = [_ for _ in _columns if _ not in assert_list(groupby)]
         _df = _df.groupby(groupby)
-
-    # convert int to seconds to be able to use .resample
-    _df.index = pd.to_datetime(_df.index * factor, unit='s')
 
     # resample as time series
     _df = _df.resample('{}s'.format(rule), **kwargs)
@@ -2606,9 +2614,9 @@ def resample(df, rule=1, on=None, groupby=None, agg='mean', columns=None, adj_co
     # agg
     _adj_column_names = False
     if agg == 'mean':
-        _df = _df.mean()
+        _df = _df.mean(numeric_only=True)
     elif agg == 'median':
-        _df = _df.median()
+        _df = _df.median(numeric_only=True)
     elif agg == 'sum':
         _df = _df.sum()
     else:
@@ -2617,8 +2625,14 @@ def resample(df, rule=1, on=None, groupby=None, agg='mean', columns=None, adj_co
             _adj_column_names = True
 
     # back to int
-    _df.index = ((_df.index - pd.to_datetime('1970-01-01')
-                  ).total_seconds() / factor)
+    def _to_int(index):
+        return (index - pd.to_datetime('1970-01-01')).total_seconds() / factor
+
+    if isinstance(_df.index, pd.MultiIndex):
+        # groupby: only the last level holds the time
+        _df.index = _df.index.set_levels(_to_int(_df.index.levels[-1]), level=-1)
+    else:
+        _df.index = _to_int(_df.index)
     if _adj_column_names:
         _column_names = []
         for _col in _columns:
@@ -2840,8 +2854,8 @@ def top_n(s: Sequence, n: Union[int, str] = None, w: Optional[Sequence] = None, 
     if isinstance(n, int) or str(n).isnumeric():
         n = int(n)
         if w is None:
-            _df_count = pd.Series(s).value_counts().reset_index()
-            return list(_df_count.sort_values(by=[_df_count.columns[1], 'index'], ascending=[False, True])['index'][:n])
+            _df_count = pd.Series(s).value_counts().rename_axis('value').reset_index(name='count')
+            return list(_df_count.sort_values(by=['count', 'value'], ascending=[False, True])['value'][:n])
         else:
             return pd.DataFrame({'s': s, 'w': w}).groupby('s').agg({'w': 'sum'}) \
                 .sort_values(by='w', ascending=False).index.tolist()[:n]
@@ -3075,7 +3089,7 @@ def get_columns(df: pd.DataFrame, dtype: Union[SequenceOrScalar, np.number] = No
     _columns = []
     # -- main
     # - dtype filter
-    for _index, _value in df.dtypes.iteritems():
+    for _index, _value in df.dtypes.items():
         for _dtype in assert_list(dtype):
             # map int, float, boolean, np.number to their string representation
             if _dtype in [int, float, bool]:

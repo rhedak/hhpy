@@ -187,8 +187,8 @@ def _get_ordered_levels(data: pd.DataFrame, level: str, order: Union[list, str, 
     elif order == 'inv':
         _hues = data[level].drop_duplicates().sort_values().tolist()[::-1]
     elif order == 'count':
-        _hues = data[level].value_counts().reset_index().sort_values(
-            by=[level, 'index'])['index'].tolist()
+        _hues = data[level].value_counts().rename_axis('value').reset_index(name='count').sort_values(
+            by=['count', 'value'])['value'].tolist()
     elif order in ['mean', 'mean_descending']:
         _hues = data.groupby(level)[x].mean().reset_index().sort_values(by=[x, level], ascending=[False, True]
                                                                         )[level].tolist()
@@ -229,7 +229,7 @@ def heatmap(x: str, y: str, z: str, data: pd.DataFrame, ax: plt.Axes = None, cma
     if cmap is None:
         cmap = sns.diverging_palette(10, 220, as_cmap=True)
 
-    _df = data.groupby([x, y]).agg({z: agg_func}).reset_index().pivot(x, y, z)
+    _df = data.groupby([x, y]).agg({z: agg_func}).reset_index().pivot(index=x, columns=y, values=z)
 
     if ax is None:
         ax = plt.gca()
@@ -257,7 +257,7 @@ def corrplot(data: pd.DataFrame, annotations: bool = True, number_format: str = 
     :return: %(ax_out)s
     """
     # Create Correlation df
-    _corr = data.corr()
+    _corr = data.corr(numeric_only=True)
 
     if ax is None:
         ax = plt.gca()
@@ -851,8 +851,8 @@ def distplot(x: Union[Sequence, str], data: pd.DataFrame = None, hue: str = None
 
         # group values outside of top_n to other_name
         if top_nr is not None:
-            _hues = _df[hue].value_counts().reset_index().sort_values(
-                by=[hue, 'index'])['index'].tolist()
+            _hues = _df[hue].value_counts().rename_axis('value').reset_index(name='count').sort_values(
+                by=['count', 'value'])['value'].tolist()
             # the plus 1 is there to avoid the other group having exactly 1 entry
             if (top_nr + 1) < len(_hues):
                 _hues = pd.Series(_hues)[0:top_nr]
@@ -2175,7 +2175,7 @@ def aggplot2d(x, y, data, aggfunc='mean', ax=None, x_int=None, time_int=None,
     # agg
 
     data = data.groupby([x]).agg({y: [aggfunc, 'std']}).set_axis(
-        [_y_agg, _y_std], axis=1, inplace=False).reset_index()
+        [_y_agg, _y_std], axis=1).reset_index()
 
     if ax is None:
         ax = plt.gca()
@@ -3515,7 +3515,7 @@ def q_barplot(pd_series, ax=None, sort=False, percentage=False, **kwargs):
     if ax is None:
         ax = plt.gca()
 
-    _df_plot = pd_series.value_counts().reset_index()
+    _df_plot = pd_series.value_counts().rename_axis('index').reset_index(name=_name)
 
     if sort:
         _df_plot = _df_plot.sort_values(['index'])
