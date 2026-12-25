@@ -18,10 +18,10 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
 import seaborn as sns
-from colour import Color
 # - third party imports
 from matplotlib import colors as mpl_colors
 from matplotlib import patches
+from matplotlib.colors import to_rgb
 from matplotlib.animation import FuncAnimation
 from matplotlib.legend import Legend
 from scipy import stats
@@ -187,8 +187,8 @@ def _get_ordered_levels(data: pd.DataFrame, level: str, order: Union[list, str, 
     elif order == 'inv':
         _hues = data[level].drop_duplicates().sort_values().tolist()[::-1]
     elif order == 'count':
-        _hues = data[level].value_counts().reset_index().sort_values(
-            by=[level, 'index'])['index'].tolist()
+        _hues = data[level].value_counts().rename_axis('value').reset_index(name='count').sort_values(
+            by=['count', 'value'])['value'].tolist()
     elif order in ['mean', 'mean_descending']:
         _hues = data.groupby(level)[x].mean().reset_index().sort_values(by=[x, level], ascending=[False, True]
                                                                         )[level].tolist()
@@ -229,7 +229,7 @@ def heatmap(x: str, y: str, z: str, data: pd.DataFrame, ax: plt.Axes = None, cma
     if cmap is None:
         cmap = sns.diverging_palette(10, 220, as_cmap=True)
 
-    _df = data.groupby([x, y]).agg({z: agg_func}).reset_index().pivot(x, y, z)
+    _df = data.groupby([x, y]).agg({z: agg_func}).reset_index().pivot(index=x, columns=y, values=z)
 
     if ax is None:
         ax = plt.gca()
@@ -257,7 +257,7 @@ def corrplot(data: pd.DataFrame, annotations: bool = True, number_format: str = 
     :return: %(ax_out)s
     """
     # Create Correlation df
-    _corr = data.corr()
+    _corr = data.corr(numeric_only=True)
 
     if ax is None:
         ax = plt.gca()
@@ -851,8 +851,8 @@ def distplot(x: Union[Sequence, str], data: pd.DataFrame = None, hue: str = None
 
         # group values outside of top_n to other_name
         if top_nr is not None:
-            _hues = _df[hue].value_counts().reset_index().sort_values(
-                by=[hue, 'index'])['index'].tolist()
+            _hues = _df[hue].value_counts().rename_axis('value').reset_index(name='count').sort_values(
+                by=['count', 'value'])['value'].tolist()
             # the plus 1 is there to avoid the other group having exactly 1 entry
             if (top_nr + 1) < len(_hues):
                 _hues = pd.Series(_hues)[0:top_nr]
@@ -1607,9 +1607,9 @@ def bubbleplot(x, y, hue, s, text=None, text_as_label=False, data=None, s_factor
     if isinstance(palette, Mapping):
         _df['_color'] = _df[hue].apply(lambda _: palette[_])
     elif is_list_like(palette):
-        _df['_color'] = palette[:_df.index.max() + 1]
+        _df['_color'] = [palette[_ % len(palette)] for _ in range(len(_df))]
     else:
-        _df['color'] = palette
+        _df['_color'] = palette
 
     # draw ellipse to mark 1 sigma area
     if show_std:
@@ -1840,9 +1840,7 @@ def rmsdplot(x: str, data: pd.DataFrame, groups: Union[Sequence, str] = None, hu
         else:
             _df_rmsd['_color'] = palette
 
-        _rgba_colors[:, 0] = _df_rmsd['_color'].apply(lambda _: Color(_).red)
-        _rgba_colors[:, 1] = _df_rmsd['_color'].apply(lambda _: Color(_).green)
-        _rgba_colors[:, 2] = _df_rmsd['_color'].apply(lambda _: Color(_).blue)
+        _rgba_colors[:, :3] = [to_rgb(_) for _ in _df_rmsd['_color']]
 
     elif color_as_balance:
 
@@ -2175,7 +2173,7 @@ def aggplot2d(x, y, data, aggfunc='mean', ax=None, x_int=None, time_int=None,
     # agg
 
     data = data.groupby([x]).agg({y: [aggfunc, 'std']}).set_axis(
-        [_y_agg, _y_std], axis=1, inplace=False).reset_index()
+        [_y_agg, _y_std], axis=1).reset_index()
 
     if ax is None:
         ax = plt.gca()
@@ -2214,6 +2212,10 @@ def insert_linebreak(s: str, pos: int = None, frac: float = None, max_breaks: in
         _frac = None
 
     _pos_i = 0
+
+    # neither pos nor frac given: nothing to do
+    if _pos is None:
+        return _s
 
     if max_breaks is not None:
         _max = np.min([max_breaks, _frac - 1])
@@ -2963,7 +2965,7 @@ def from_to_plot(data: pd.DataFrame, x_from='x_from', x_to='x_to', y_from=0, y_t
 
     _labels = []
 
-    for _, _row in data.itertuples():
+    for _, _row in data.iterrows():
 
         _label = '__nolabel__'
 
@@ -2980,7 +2982,7 @@ def from_to_plot(data: pd.DataFrame, x_from='x_from', x_to='x_to', y_from=0, y_t
         if isinstance(palette, Mapping):
             _color = palette[_name]
         elif is_list_like(palette):
-            _color = palette[_labels.index(_name) % len(palette)]
+            _color = palette[(_labels.index(_name) if _name in _labels else 0) % len(palette)]
         else:
             _color = palette
 
@@ -3019,7 +3021,7 @@ def vlineplot(data, palette=None, label=None, legend=True, legend_loc=None, ax=N
         if isinstance(palette, Mapping):
             _color = palette[_name]
         elif is_list_like(palette):
-            _color = palette[_labels.index(_name) % len(palette)]
+            _color = palette[(_labels.index(_name) if _name in _labels else 0) % len(palette)]
         else:
             _color = palette
 
@@ -3515,7 +3517,7 @@ def q_barplot(pd_series, ax=None, sort=False, percentage=False, **kwargs):
     if ax is None:
         ax = plt.gca()
 
-    _df_plot = pd_series.value_counts().reset_index()
+    _df_plot = pd_series.value_counts().rename_axis('index').reset_index(name=_name)
 
     if sort:
         _df_plot = _df_plot.sort_values(['index'])

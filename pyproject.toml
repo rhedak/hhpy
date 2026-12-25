@@ -24,6 +24,8 @@ dependencies = [
     "IPython>=8.14",
     "docrep",
     "h5py",
+    "tables",
+    "jinja2",
     "openpyxl",
     "xlrd",
 ]

@@ -68,7 +68,7 @@ GROUPBY_DUMMY = '__groupby__'
 # --- validations
 validations = {
     'reformat_string__case': ['lower', 'upper'],
-    'dict_inv__duplicates': ['adjust', 'drop'],
+    'dict_inv__duplicates': ['keep', 'adjust', 'drop'],
     'progressbar__mode': ['perc', 'remaining', 'elapsed'],
 }
 # --- docstr
@@ -292,7 +292,7 @@ def get_repr(obj: Any, rules: Mapping[type, Callable] = None, map_list: bool = T
     else:
         warnings.warn('Object has no __name__ attribute, did you declare it?')
         _name = '{Unnamed}'
-    if obj.__name__ == 'BaseClass' and obj.__class__ != BaseClass:
+    if _name == 'BaseClass' and obj.__class__ != BaseClass:
         warnings.warn('__name__ is equal to BaseClass, did you declare it?')
     # - attributes
     if hasattr(obj, '__attributes__'):
@@ -304,7 +304,7 @@ def get_repr(obj: Any, rules: Mapping[type, Callable] = None, map_list: bool = T
         warnings.warn(
             'Object has no __attributes__ attribute, did you declare it?')
         _attributes = []
-    if len(obj.__attributes__) == 0:
+    if len(_attributes) == 0:
         warnings.warn(
             'self.__attributes__ has length zero, did you declare it?')
     # - rules
@@ -817,7 +817,7 @@ def floor_signif(x: Any, digits: int = 1) -> Any:
     if x == 0:
         return 0
     else:
-        round_signif_x = round_signif(x, digits=digits)
+        round_signif_x = round_signif_i(x, digits=digits)
         if round_signif_x <= x:
             return round_signif_x
         else:
@@ -837,7 +837,7 @@ def ceil_signif(x: Any, digits: int = 1) -> Any:
     if x == 0:
         return 0
     else:
-        round_signif_x = round_signif(x, digits=digits)
+        round_signif_x = round_signif_i(x, digits=digits)
         if round_signif_x >= x:
             return round_signif_x
         else:
@@ -911,7 +911,18 @@ def list_flatten(lst: Any) -> list:
     :param lst: list of lists
     :return: flattened list
     """
-    return list(np.array(assert_list(lst)).flat)
+    _lst = assert_list(lst)
+    try:
+        return list(np.array(_lst).flat)
+    except ValueError:
+        # ragged input: numpy cannot build an array from it, flatten recursively
+        _out = []
+        for _item in _lst:
+            if isinstance(_item, (list, tuple, np.ndarray)):
+                _out += list_flatten(list(_item))
+            else:
+                _out.append(_item)
+        return _out
 
 
 @export

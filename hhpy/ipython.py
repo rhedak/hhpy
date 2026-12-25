@@ -29,7 +29,7 @@ def wide_notebook(width: int = 90):
     """
     # noinspection PyTypeChecker
     display(
-        HTML(f"<style>.container { width:{width}% !important; }</style>"))
+        HTML(f"<style>.container {{ width:{width}% !important; }}</style>"))
 
 
 @export
