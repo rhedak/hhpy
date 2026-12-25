@@ -1,5 +1,10 @@
 # Release Notes
 
+## v0.3.4
+2026-12-25
+last release, hhpy is no longer developed; no changes to the library code
+- tprint and progressbar continue in the separate package hhbar: https://rhedak.github.io/hhbar/
+
 ## v0.3.3
 2026-12-25
 bugfixes for functions that raised errors

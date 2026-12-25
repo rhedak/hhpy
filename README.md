@@ -1,5 +1,9 @@
 # hhpy - Data Science convenience project
 
+> **hhpy is no longer developed.** 0.3.4 is the last release. Existing versions stay available on PyPI.
+>
+> If you use `tprint` or `progressbar`, they live on in [hhbar](https://rhedak.github.io/hhbar/), a single file
+> with no dependencies: `pip install hhbar`, then `from hhbar import progressbar, tprint`.
 
 Built with [Python Package Template Project](https://github.com/AlexIoannides/py-package-template/). 
 

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "hhpy"
-version = "0.3.3"
+version = "0.3.4"
 authors = [
   { name="Henrik Hanssen", email="rhedak00@yahoo.de" },
 ]
@@ -30,6 +30,7 @@ dependencies = [
     "xlrd",
 ]
 classifiers = [
+    "Development Status :: 7 - Inactive",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",

@@ -34,7 +34,7 @@ setup(
         'console_scripts': ['main=hhpy.entry_points:main'],
     },
     classifiers=[
-        'Development Status :: 4 - Beta',
+        'Development Status :: 7 - Inactive',
         'Intended Audience :: Developers',
         'Programming Language :: Python :: 3.11',
         'Programming Language :: Python :: 3.12',
