@@ -1,7 +1,7 @@
 # Release Notes
 
 ## v0.3.3
-unreleased
+2026-12-25
 bugfixes for functions that raised errors
 - hhpy.ds: top_n, top_n_coding, df_count, df_p, df_agg, df_rmsd, qagg, get_columns, lr and time_reg work with pandas 2
 - hhpy.ds: get_df_corr ignores non-numeric columns again
